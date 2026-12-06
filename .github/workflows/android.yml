@@ -17,21 +17,20 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Find and extract MetroMind ZIP
+      - name: Extract MetroMind ZIP
         run: |
-          mkdir -p source
-          ZIP=$(find . -type f -name "*.zip" | head -n 1)
+          ZIP=$(find . -maxdepth 1 -name "*.zip" | head -n 1)
           if [ -z "$ZIP" ]; then
-            echo "No project ZIP found in repository"
+            echo "MetroMind ZIP not found"
             exit 1
           fi
-          unzip -q "$ZIP" -d source
+          unzip -o "$ZIP" -d extracted
 
       - name: Find Android project
         run: |
-          SETTINGS=$(find source -name settings.gradle.kts | head -n 1)
+          SETTINGS=$(find extracted -name settings.gradle.kts | head -n 1)
           if [ -z "$SETTINGS" ]; then
-            echo "Android Gradle project not found"
+            echo "Android project not found"
             exit 1
           fi
           echo "PROJECT_DIR=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
@@ -42,11 +41,13 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
       - name: Build APK
-        run: |
-          cd "$PROJECT_DIR"
-          chmod +x gradlew
-          ./gradlew assembleDebug
+        run: gradle -p "$PROJECT_DIR" assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
