@@ -1,0 +1,55 @@
+
+name: Build MetroMind APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "*.zip"
+      - "**/*.zip"
+      - ".github/workflows/android.yml"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Find and extract MetroMind ZIP
+        run: |
+          mkdir -p source
+          ZIP=$(find . -type f -name "*.zip" | head -n 1)
+          if [ -z "$ZIP" ]; then
+            echo "No project ZIP found in repository"
+            exit 1
+          fi
+          unzip -q "$ZIP" -d source
+
+      - name: Find Android project
+        run: |
+          SETTINGS=$(find source -name settings.gradle.kts | head -n 1)
+          if [ -z "$SETTINGS" ]; then
+            echo "Android Gradle project not found"
+            exit 1
+          fi
+          echo "PROJECT_DIR=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Build APK
+        run: |
+          cd "$PROJECT_DIR"
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MetroMind-APK
+          path: "**/build/outputs/apk/debug/*.apk"
